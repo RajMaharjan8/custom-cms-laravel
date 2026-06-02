@@ -1,0 +1,157 @@
+<?php
+
+namespace App\Http\Controllers\Admin;
+
+use App\Http\Controllers\Controller;
+use App\Models\Bread;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
+use Illuminate\View\View;
+
+/**
+ * Renders Browse / Read / Edit / Add / Delete for any configured BREAD.
+ */
+class BreadController extends Controller
+{
+    /**
+     * Browse the records of a BREAD.
+     */
+    public function index(Bread $bread): View
+    {
+        $this->authorizeAction($bread, 'browse');
+
+        $record = $bread->newRecord();
+
+        return view('admin.bread.index', [
+            'bread' => $bread,
+            'records' => $record->newQuery()->orderByDesc($record->getKeyName())->paginate(15),
+        ]);
+    }
+
+    /**
+     * Show the form to add a record.
+     */
+    public function create(Bread $bread): View
+    {
+        $this->authorizeAction($bread, 'create');
+
+        return view('admin.bread.create', [
+            'bread' => $bread,
+            'record' => $bread->newRecord(),
+        ]);
+    }
+
+    /**
+     * Store a new record.
+     */
+    public function store(Request $request, Bread $bread): RedirectResponse
+    {
+        $this->authorizeAction($bread, 'create');
+
+        $record = $bread->newRecord();
+        $this->persist($request, $bread, $record);
+        $record->save();
+
+        return $this->redirectToIndex($bread, "{$bread->name} created.");
+    }
+
+    /**
+     * Read a single record.
+     */
+    public function show(Bread $bread, int $record): View
+    {
+        $this->authorizeAction($bread, 'view');
+
+        return view('admin.bread.show', [
+            'bread' => $bread,
+            'record' => $this->findRecord($bread, $record),
+        ]);
+    }
+
+    /**
+     * Show the form to edit a record.
+     */
+    public function edit(Bread $bread, int $record): View
+    {
+        $this->authorizeAction($bread, 'edit');
+
+        return view('admin.bread.edit', [
+            'bread' => $bread,
+            'record' => $this->findRecord($bread, $record),
+        ]);
+    }
+
+    /**
+     * Update an existing record.
+     */
+    public function update(Request $request, Bread $bread, int $record): RedirectResponse
+    {
+        $this->authorizeAction($bread, 'edit');
+
+        $model = $this->findRecord($bread, $record);
+        $this->persist($request, $bread, $model);
+        $model->save();
+
+        return $this->redirectToIndex($bread, "{$bread->name} updated.");
+    }
+
+    /**
+     * Delete a record.
+     */
+    public function destroy(Bread $bread, int $record): RedirectResponse
+    {
+        $this->authorizeAction($bread, 'delete');
+
+        $this->findRecord($bread, $record)->delete();
+
+        return $this->redirectToIndex($bread, "{$bread->name} deleted.");
+    }
+
+    /**
+     * Authorize a BREAD action, but only when the BREAD is permission-guarded.
+     * BREADs created without permissions are open to any authenticated admin.
+     */
+    private function authorizeAction(Bread $bread, string $action): void
+    {
+        if ($bread->isPermissioned()) {
+            Gate::authorize($bread->permission($action));
+        }
+    }
+
+    /**
+     * Fetch a single record of the BREAD's model, or fail with a 404.
+     */
+    private function findRecord(Bread $bread, int $id): Model
+    {
+        return $bread->newRecord()->newQuery()->findOrFail($id);
+    }
+
+    /**
+     * Validate the request against the BREAD's fields and apply each
+     * field's resolved value to the record.
+     */
+    private function persist(Request $request, Bread $bread, Model $record): void
+    {
+        $fields = $bread->fieldsFor($record->exists ? 'edit' : 'add');
+
+        $rules = [];
+        foreach ($fields as $field) {
+            $rules += $field->handler()->rules($field);
+        }
+        $request->validate($rules);
+
+        foreach ($fields as $field) {
+            $record->{$field->column_name} = $field->handler()->persistValue($field, $request, $record);
+        }
+    }
+
+    /**
+     * Redirect back to a BREAD's browse view with a status message.
+     */
+    private function redirectToIndex(Bread $bread, string $status): RedirectResponse
+    {
+        return redirect()->route('admin.bread.index', $bread)->with('status', $status);
+    }
+}

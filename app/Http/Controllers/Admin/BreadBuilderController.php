@@ -1,0 +1,207 @@
+<?php
+
+namespace App\Http\Controllers\Admin;
+
+use App\Bread\FieldOptions;
+use App\Enums\BreadFieldType;
+use App\Http\Controllers\Controller;
+use App\Http\Requests\Admin\BreadRequest;
+use App\Models\Bread;
+use App\Models\BreadField;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Routing\Controllers\HasMiddleware;
+use Illuminate\Routing\Controllers\Middleware;
+use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\Rule;
+use Illuminate\View\View;
+
+/**
+ * The visual BREAD builder — manages BREAD definitions and their fields.
+ */
+class BreadBuilderController extends Controller implements HasMiddleware
+{
+    /**
+     * @return array<int, Middleware>
+     */
+    public static function middleware(): array
+    {
+        return [
+            new Middleware('can:browse_breads', only: ['index']),
+            new Middleware('can:create_breads', only: ['create', 'store']),
+            new Middleware('can:edit_breads', only: ['edit', 'update']),
+            new Middleware('can:delete_breads', only: ['destroy']),
+        ];
+    }
+
+    /**
+     * List every configured BREAD.
+     */
+    public function index(): View
+    {
+        return view('admin.breads.index', [
+            'breads' => Bread::withCount('fields')->orderBy('order')->orderBy('name')->get(),
+        ]);
+    }
+
+    /**
+     * Show the form to register a new BREAD.
+     */
+    public function create(): View
+    {
+        return view('admin.breads.create', [
+            'tables' => Schema::getTableListing(),
+            'models' => $this->detectModels(),
+        ]);
+    }
+
+    /**
+     * Register a new BREAD and create its permissions.
+     */
+    public function store(BreadRequest $request): RedirectResponse
+    {
+        $bread = Bread::create($request->validated());
+        $bread->syncPermissions();
+
+        return redirect()
+            ->route('admin.breads.edit', $bread)
+            ->with('status', 'BREAD created — now configure its fields.');
+    }
+
+    /**
+     * Open the field builder for a BREAD.
+     */
+    public function edit(Bread $bread): View
+    {
+        return view('admin.breads.edit', [
+            'bread' => $bread,
+            'state' => $this->breadState($bread),
+            'fieldTypes' => BreadFieldType::cases(),
+            'maxNestDepth' => FieldOptions::MAX_NEST_DEPTH,
+        ]);
+    }
+
+    /**
+     * Persist the BREAD's settings and field configuration.
+     */
+    public function update(Request $request, Bread $bread): RedirectResponse
+    {
+        $payload = json_decode((string) $request->input('payload'), true);
+        $data = is_array($payload) ? $payload : [];
+
+        // Validate for errors; the full payload (incl. options) is used to persist.
+        Validator::make($data, [
+            'name' => ['required', 'string', 'max:255'],
+            'name_plural' => ['required', 'string', 'max:255'],
+            'slug' => ['required', 'string', 'max:255', 'alpha_dash', Rule::unique('breads', 'slug')->ignore($bread)],
+            'icon' => ['nullable', 'string', 'max:255'],
+            'description' => ['nullable', 'string', 'max:255'],
+            'fields' => ['array'],
+            'fields.*.column_name' => ['required', 'string', 'max:255'],
+            'fields.*.label' => ['required', 'string', 'max:255'],
+            'fields.*.type' => ['required', Rule::in(array_column(BreadFieldType::cases(), 'value'))],
+        ], attributes: [
+            'fields.*.column_name' => 'column name',
+            'fields.*.label' => 'label',
+            'fields.*.type' => 'type',
+        ])->validate();
+
+        $bread->update([
+            'name' => $data['name'],
+            'name_plural' => $data['name_plural'],
+            'slug' => $data['slug'],
+            'icon' => $data['icon'] ?? null,
+            'description' => $data['description'] ?? null,
+            'use_permissions' => (bool) ($data['use_permissions'] ?? true),
+        ]);
+
+        $bread->fields()->delete();
+
+        foreach (array_values($data['fields'] ?? []) as $order => $field) {
+            $bread->fields()->create([
+                'column_name' => $field['column_name'],
+                'label' => $field['label'],
+                'type' => $field['type'],
+                'required' => (bool) ($field['required'] ?? false),
+                'order' => $order,
+                'in_browse' => (bool) ($field['in_browse'] ?? false),
+                'in_read' => (bool) ($field['in_read'] ?? false),
+                'in_edit' => (bool) ($field['in_edit'] ?? false),
+                'in_add' => (bool) ($field['in_add'] ?? false),
+                'options' => $this->buildOptions($field),
+            ]);
+        }
+
+        $bread->syncPermissions();
+
+        return redirect()
+            ->route('admin.breads.index')
+            ->with('status', "BREAD \"{$bread->name_plural}\" saved.");
+    }
+
+    /**
+     * Delete a BREAD and its fields.
+     */
+    public function destroy(Bread $bread): RedirectResponse
+    {
+        $bread->delete();
+
+        return redirect()
+            ->route('admin.breads.index')
+            ->with('status', 'BREAD deleted.');
+    }
+
+    /**
+     * The editable client-side state for a BREAD and its fields.
+     *
+     * @return array<string, mixed>
+     */
+    private function breadState(Bread $bread): array
+    {
+        return [
+            'name' => $bread->name,
+            'name_plural' => $bread->name_plural,
+            'slug' => $bread->slug,
+            'icon' => (string) $bread->icon,
+            'description' => (string) $bread->description,
+            'use_permissions' => $bread->isPermissioned(),
+            'fields' => $bread->fields->map(fn (BreadField $field) => [
+                'uid' => 'f'.$field->id,
+                'column_name' => $field->column_name,
+                'label' => $field->label,
+                'type' => $field->type->value,
+                'required' => $field->required,
+                'in_browse' => $field->in_browse,
+                'in_read' => $field->in_read,
+                'in_edit' => $field->in_edit,
+                'in_add' => $field->in_add,
+                'choices' => FieldOptions::choicesToState($field->option('choices', [])),
+                'subfields' => FieldOptions::subfieldsToState($field->option('subfields', []), 0),
+            ])->all(),
+        ];
+    }
+
+    /**
+     * Build the type-specific `options` payload for a submitted field.
+     *
+     * @param  array<string, mixed>  $field
+     * @return array<string, mixed>|null
+     */
+    private function buildOptions(array $field): ?array
+    {
+        return FieldOptions::build($field);
+    }
+
+    /**
+     * Discover the Eloquent model classes in app/Models.
+     *
+     * @return list<string>
+     */
+    private function detectModels(): array
+    {
+        return collect(glob(app_path('Models/*.php')))
+            ->map(fn (string $path) => 'App\\Models\\'.pathinfo($path, PATHINFO_FILENAME))
+            ->values()->all();
+    }
+}

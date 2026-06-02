@@ -1,0 +1,34 @@
+<?php
+
+namespace App\Bread\Fields;
+
+use App\Models\BreadField;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Http\Request;
+
+/**
+ * Sensible defaults shared by every field type handler.
+ */
+abstract class BaseField implements FieldContract
+{
+    /**
+     * @return array<string, mixed>
+     */
+    public function rules(BreadField $field): array
+    {
+        return [$field->column_name => [$this->presence($field)]];
+    }
+
+    public function persistValue(BreadField $field, Request $request, Model $record): mixed
+    {
+        return $request->input($field->column_name);
+    }
+
+    /**
+     * The required/nullable rule based on the field configuration.
+     */
+    protected function presence(BreadField $field): string
+    {
+        return $field->required ? 'required' : 'nullable';
+    }
+}

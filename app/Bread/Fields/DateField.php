@@ -1,0 +1,19 @@
+<?php
+
+namespace App\Bread\Fields;
+
+use App\Models\BreadField;
+
+/**
+ * A date picker input.
+ */
+class DateField extends BaseField
+{
+    /**
+     * @return array<string, mixed>
+     */
+    public function rules(BreadField $field): array
+    {
+        return [$field->column_name => [$this->presence($field), 'date']];
+    }
+}
