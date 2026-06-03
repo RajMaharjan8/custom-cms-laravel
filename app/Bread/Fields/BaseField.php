@@ -24,6 +24,18 @@ abstract class BaseField implements FieldContract
         return $request->input($field->column_name);
     }
 
+    public function writesColumn(): bool
+    {
+        return true;
+    }
+
+    public function afterSave(BreadField $field, Request $request, Model $record): void {}
+
+    public function formValue(BreadField $field, Model $record): mixed
+    {
+        return $record->{$field->column_name} ?? null;
+    }
+
     /**
      * The required/nullable rule based on the field configuration.
      */

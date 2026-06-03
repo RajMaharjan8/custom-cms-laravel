@@ -26,7 +26,7 @@
                 <tr class="hover:bg-gray-50">
                     @foreach ($browseFields as $field)
                         <td class="px-4 py-3 text-wp-ink">
-                            @include('admin.bread._value', ['field' => $field, 'value' => $record->{$field->column_name}])
+                            @include('admin.bread._value', ['field' => $field, 'value' => $field->handler()->formValue($field, $record)])
                         </td>
                     @endforeach
                     <td class="px-4 py-3">

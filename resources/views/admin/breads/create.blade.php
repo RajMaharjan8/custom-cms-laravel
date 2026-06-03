@@ -11,7 +11,8 @@
 
     <x-admin.postbox title="New Content Type" body-class="px-5 py-1">
         <p class="border-b border-wp-border-light py-4 text-sm text-wp-muted">
-            Point a content type at an existing model and database table. You'll configure its fields next.
+            Just name it and configure its fields next — the table and columns are created for you automatically.
+            Advanced: point it at an existing model/table to manage that instead.
         </p>
 
         <div class="divide-y divide-wp-border-light">
@@ -34,9 +35,9 @@
                 </x-admin.field>
             </div>
             <div class="grid gap-2 py-4 sm:grid-cols-[180px_minmax(0,1fr)] sm:items-start sm:gap-4">
-                <label for="model" class="pt-1.5 text-sm font-semibold text-wp-ink">Model class</label>
-                <x-admin.field name="model" hint="Pick a detected model, or type a fully-qualified class name">
-                    <input id="model" name="model" type="text" list="models-list" value="{{ old('model') }}" required placeholder="App\Models\Project" class="{{ $inputClass }}">
+                <label for="model" class="pt-1.5 text-sm font-semibold text-wp-ink">Model class <span class="font-normal text-wp-muted">(optional)</span></label>
+                <x-admin.field name="model" hint="Leave blank for a no-code type. Only set this to bind an existing model.">
+                    <input id="model" name="model" type="text" list="models-list" value="{{ old('model') }}" placeholder="Leave blank — auto-managed" class="{{ $inputClass }}">
                     <datalist id="models-list">
                         @foreach ($models as $model)
                             <option value="{{ $model }}"></option>
@@ -45,9 +46,9 @@
                 </x-admin.field>
             </div>
             <div class="grid gap-2 py-4 sm:grid-cols-[180px_minmax(0,1fr)] sm:items-start sm:gap-4">
-                <label for="table_name" class="pt-1.5 text-sm font-semibold text-wp-ink">Database table</label>
-                <x-admin.field name="table_name">
-                    <input id="table_name" name="table_name" type="text" list="tables-list" value="{{ old('table_name') }}" required class="{{ $inputClass }}">
+                <label for="table_name" class="pt-1.5 text-sm font-semibold text-wp-ink">Database table <span class="font-normal text-wp-muted">(optional)</span></label>
+                <x-admin.field name="table_name" hint="Leave blank to derive it from the slug. Created automatically if it doesn't exist.">
+                    <input id="table_name" name="table_name" type="text" list="tables-list" value="{{ old('table_name') }}" placeholder="Auto from slug" class="{{ $inputClass }}">
                     <datalist id="tables-list">
                         @foreach ($tables as $table)
                             <option value="{{ $table }}"></option>
@@ -89,4 +90,8 @@
         </x-slot:footer>
     </x-admin.postbox>
 </form>
+
+<div class="mt-6 max-w-3xl">
+    @include('admin.breads._column-types-help')
+</div>
 @endsection

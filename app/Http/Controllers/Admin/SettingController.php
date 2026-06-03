@@ -6,6 +6,7 @@ use App\Bread\FieldOptions;
 use App\Enums\BreadFieldType;
 use App\Http\Controllers\Controller;
 use App\Models\Setting;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controllers\HasMiddleware;
@@ -158,7 +159,7 @@ class SettingController extends Controller implements HasMiddleware
     /**
      * Settings ordered for display.
      *
-     * @return \Illuminate\Database\Eloquent\Collection<int, Setting>
+     * @return Collection<int, Setting>
      */
     private function orderedSettings()
     {
@@ -173,6 +174,8 @@ class SettingController extends Controller implements HasMiddleware
     private function definitionViewData(): array
     {
         return [
+            // Library-media types attach to collections, which a setting value
+            // (a single stored value) doesn't support.
             'fieldTypes' => BreadFieldType::cases(),
             'maxNestDepth' => FieldOptions::MAX_NEST_DEPTH,
             'groups' => Setting::query()->distinct()->orderBy('group')->pluck('group')->all(),

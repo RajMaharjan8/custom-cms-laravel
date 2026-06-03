@@ -7,8 +7,9 @@ use Illuminate\Support\Facades\Schema;
 return new class extends Migration
 {
     /**
-     * A BREAD definition maps a configurable CRUD UI onto an existing
-     * Eloquent model and its database table.
+     * A BREAD definition maps a configurable CRUD UI onto a database table —
+     * either a dedicated Eloquent model, or (when `model` is null) the generic
+     * schema-driven BreadRecord, whose columns the builder manages itself.
      */
     public function up(): void
     {
@@ -17,7 +18,7 @@ return new class extends Migration
             $table->string('name');
             $table->string('name_plural');
             $table->string('slug')->unique();
-            $table->string('model');
+            $table->string('model')->nullable();
             $table->string('table_name');
             $table->string('icon')->nullable();
             $table->string('description')->nullable();

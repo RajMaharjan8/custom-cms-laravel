@@ -14,4 +14,9 @@
         </div>
     @endforeach
 </div>
+
+<div class="mt-8">
+    <h2 class="mb-3 text-sm font-semibold text-wp-ink">Building tables · column reference</h2>
+    @include('admin.breads._column-types-help')
+</div>
 @endsection

@@ -5,6 +5,7 @@ use App\Models\Permission;
 use App\Models\Post;
 use App\Models\User;
 use Database\Seeders\BreadSeeder;
+use Illuminate\Support\Facades\Schema;
 
 beforeEach(function () {
     $this->actingAs(superAdmin());
@@ -106,10 +107,24 @@ test('registering a bread rejects a non-existent model class', function () {
     ])->assertSessionHasErrors('model');
 });
 
-test('registering a bread rejects a non-existent table', function () {
+test('registering a no-code content type creates its table automatically', function () {
+    expect(Schema::hasTable('projects'))->toBeFalse();
+
+    $this->post(route('admin.breads.store'), [
+        'name' => 'Project', 'name_plural' => 'Projects', 'slug' => 'projects',
+    ])->assertRedirect();
+
+    $bread = Bread::where('slug', 'projects')->firstOrFail();
+
+    expect($bread->table_name)->toBe('projects')
+        ->and($bread->usesGenericModel())->toBeTrue()
+        ->and(Schema::hasTable('projects'))->toBeTrue();
+});
+
+test('registering a bread rejects an unsafe table name', function () {
     $this->post(route('admin.breads.store'), [
         'name' => 'X', 'name_plural' => 'Xs', 'slug' => 'xs',
-        'model' => Post::class, 'table_name' => 'no_such_table',
+        'table_name' => 'Bad Table; DROP',
     ])->assertSessionHasErrors('table_name');
 });
 

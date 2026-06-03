@@ -16,6 +16,7 @@
         {{ filled($value) ? Str::limit(trim(strip_tags((string) $value)), 90) : '—' }}
         @break
 
+    @case('library_image')
     @case('image')
         @php($media = filled($value) ? \App\Models\Media::find($value) : null)
         @if ($media && $media->isImage())
@@ -26,6 +27,7 @@
         @endif
         @break
 
+    @case('library_gallery')
     @case('images')
         @php($mediaItems = filled($value) ? \App\Models\Media::whereIn('id', (array) $value)->get() : collect())
         @if ($mediaItems->isNotEmpty())

@@ -4,7 +4,7 @@
     @foreach ($bread->fieldsFor($context) as $field)
         @include($field->type->formView(), [
             'field' => $field,
-            'value' => $record->{$field->column_name} ?? null,
+            'value' => $field->handler()->formValue($field, $record),
         ])
     @endforeach
 

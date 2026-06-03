@@ -65,10 +65,25 @@ class Bread extends Model
     }
 
     /**
-     * A fresh, empty instance of the BREAD's underlying model.
+     * Whether this BREAD has no dedicated model class and is therefore backed
+     * by the generic, schema-driven {@see BreadRecord} (its columns are
+     * managed automatically by the builder).
+     */
+    public function usesGenericModel(): bool
+    {
+        return $this->model === null || $this->model === '' || ! class_exists($this->model);
+    }
+
+    /**
+     * A fresh, empty instance of the BREAD's underlying model — either its
+     * bound model class, or a generic record pointed at its table.
      */
     public function newRecord(): Model
     {
+        if ($this->usesGenericModel()) {
+            return (new BreadRecord)->setTable($this->table_name);
+        }
+
         $class = $this->model;
 
         return new $class;

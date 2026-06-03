@@ -13,6 +13,7 @@ use App\Bread\Fields\RepeaterField;
 use App\Bread\Fields\SelectField;
 use App\Bread\Fields\TextareaField;
 use App\Bread\Fields\TextField;
+use Illuminate\Database\Schema\Blueprint;
 
 /**
  * The field types a BREAD field may be configured as.
@@ -74,5 +75,37 @@ enum BreadFieldType: string
     public function formView(): string
     {
         return "admin.bread.fields.{$this->value}";
+    }
+
+    /**
+     * The Eloquent attribute cast this type needs on its backing column, or
+     * null when the raw scalar value is fine as-is.
+     */
+    public function castType(): ?string
+    {
+        return match ($this) {
+            self::Boolean => 'boolean',
+            self::Date => 'date',
+            self::Images, self::MultiSelect, self::Repeater => 'array',
+            default => null,
+        };
+    }
+
+    /**
+     * Add this type's backing column to a table blueprint. Columns are always
+     * nullable (or defaulted) so they can be added to a table that already
+     * holds rows without needing a back-fill.
+     */
+    public function defineColumn(Blueprint $table, string $name): void
+    {
+        match ($this) {
+            self::Textarea => $table->text($name)->nullable(),
+            self::Number => $table->integer($name)->nullable(),
+            self::Boolean => $table->boolean($name)->default(false),
+            self::Date => $table->date($name)->nullable(),
+            self::Image => $table->unsignedBigInteger($name)->nullable(),
+            self::Images, self::MultiSelect, self::Repeater => $table->json($name)->nullable(),
+            default => $table->string($name)->nullable(), // Text, Select
+        };
     }
 }

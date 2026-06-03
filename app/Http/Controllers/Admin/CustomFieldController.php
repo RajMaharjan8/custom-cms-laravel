@@ -124,6 +124,8 @@ class CustomFieldController extends Controller
             'groupLabel' => self::GROUPS[$group],
             'field' => $field,
             'state' => $state,
+            // Library-media types attach to collections, which custom fields
+            // (stored in the record's meta JSON) don't support.
             'fieldTypes' => BreadFieldType::cases(),
             'maxNestDepth' => FieldOptions::MAX_NEST_DEPTH,
         ];

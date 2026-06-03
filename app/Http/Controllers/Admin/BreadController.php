@@ -4,6 +4,8 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\Bread;
+use App\Models\BreadField;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -51,8 +53,9 @@ class BreadController extends Controller
         $this->authorizeAction($bread, 'create');
 
         $record = $bread->newRecord();
-        $this->persist($request, $bread, $record);
+        $fields = $this->persist($request, $bread, $record);
         $record->save();
+        $this->runAfterSave($fields, $request, $record);
 
         return $this->redirectToIndex($bread, "{$bread->name} created.");
     }
@@ -91,8 +94,9 @@ class BreadController extends Controller
         $this->authorizeAction($bread, 'edit');
 
         $model = $this->findRecord($bread, $record);
-        $this->persist($request, $bread, $model);
+        $fields = $this->persist($request, $bread, $model);
         $model->save();
+        $this->runAfterSave($fields, $request, $model);
 
         return $this->redirectToIndex($bread, "{$bread->name} updated.");
     }
@@ -132,7 +136,7 @@ class BreadController extends Controller
      * Validate the request against the BREAD's fields and apply each
      * field's resolved value to the record.
      */
-    private function persist(Request $request, Bread $bread, Model $record): void
+    private function persist(Request $request, Bread $bread, Model $record): Collection
     {
         $fields = $bread->fieldsFor($record->exists ? 'edit' : 'add');
 
@@ -143,7 +147,27 @@ class BreadController extends Controller
         $request->validate($rules);
 
         foreach ($fields as $field) {
-            $record->{$field->column_name} = $field->handler()->persistValue($field, $request, $record);
+            $handler = $field->handler();
+
+            // Library-media (and other relational) fields persist in runAfterSave().
+            if ($handler->writesColumn()) {
+                $record->{$field->column_name} = $handler->persistValue($field, $request, $record);
+            }
+        }
+
+        return $fields;
+    }
+
+    /**
+     * Run each field's post-save hook (used by fields that attach related
+     * data, like media-library collections, once the record has an id).
+     *
+     * @param  Collection<int, BreadField>  $fields
+     */
+    private function runAfterSave(Collection $fields, Request $request, Model $record): void
+    {
+        foreach ($fields as $field) {
+            $field->handler()->afterSave($field, $request, $record);
         }
     }
 

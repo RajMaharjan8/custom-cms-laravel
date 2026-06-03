@@ -3,11 +3,13 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Bread\FieldOptions;
+use App\Bread\SchemaManager;
 use App\Enums\BreadFieldType;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\BreadRequest;
 use App\Models\Bread;
 use App\Models\BreadField;
+use App\Models\BreadRecord;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controllers\HasMiddleware;
@@ -62,6 +64,13 @@ class BreadBuilderController extends Controller implements HasMiddleware
     public function store(BreadRequest $request): RedirectResponse
     {
         $bread = Bread::create($request->validated());
+
+        // No-code content types own their schema: stand the table up now so
+        // it's ready before any fields are configured.
+        if ($bread->usesGenericModel()) {
+            app(SchemaManager::class)->ensureTable($bread->table_name);
+        }
+
         $bread->syncPermissions();
 
         return redirect()
@@ -78,6 +87,9 @@ class BreadBuilderController extends Controller implements HasMiddleware
             'bread' => $bread,
             'state' => $this->breadState($bread),
             'fieldTypes' => BreadFieldType::cases(),
+            // Repeater sub-fields live inside a JSON column, so they can't use
+            // the collection-backed library-media types.
+            'subfieldTypes' => BreadFieldType::cases(),
             'maxNestDepth' => FieldOptions::MAX_NEST_DEPTH,
         ]);
     }
@@ -98,7 +110,9 @@ class BreadBuilderController extends Controller implements HasMiddleware
             'icon' => ['nullable', 'string', 'max:255'],
             'description' => ['nullable', 'string', 'max:255'],
             'fields' => ['array'],
-            'fields.*.column_name' => ['required', 'string', 'max:255'],
+            // Column names become real SQL identifiers, so constrain them
+            // tightly: lowercase, must start with a letter, snake_case only.
+            'fields.*.column_name' => ['required', 'string', 'max:255', 'regex:/^[a-z][a-z0-9_]*$/'],
             'fields.*.label' => ['required', 'string', 'max:255'],
             'fields.*.type' => ['required', Rule::in(array_column(BreadFieldType::cases(), 'value'))],
         ], attributes: [
@@ -131,6 +145,12 @@ class BreadBuilderController extends Controller implements HasMiddleware
                 'in_add' => (bool) ($field['in_add'] ?? false),
                 'options' => $this->buildOptions($field),
             ]);
+        }
+
+        // No-code content types own their schema: create any column a field
+        // needs that doesn't exist yet (existing columns are left untouched).
+        if ($bread->usesGenericModel()) {
+            app(SchemaManager::class)->syncColumns($bread);
         }
 
         $bread->syncPermissions();
@@ -202,6 +222,7 @@ class BreadBuilderController extends Controller implements HasMiddleware
     {
         return collect(glob(app_path('Models/*.php')))
             ->map(fn (string $path) => 'App\\Models\\'.pathinfo($path, PATHINFO_FILENAME))
+            ->reject(fn (string $class) => $class === BreadRecord::class)
             ->values()->all();
     }
 }

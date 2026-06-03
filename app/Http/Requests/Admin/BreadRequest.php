@@ -4,7 +4,7 @@ namespace App\Http\Requests\Admin;
 
 use Closure;
 use Illuminate\Foundation\Http\FormRequest;
-use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 
 class BreadRequest extends FormRequest
@@ -29,6 +29,12 @@ class BreadRequest extends FormRequest
         $this->merge([
             'use_permissions' => $this->has('use_permissions') ? $this->boolean('use_permissions') : true,
         ]);
+
+        // No table given? It's a no-code content type — derive a snake_case
+        // table name from the slug so the user never has to pick one.
+        if (! $this->filled('table_name') && $this->filled('slug')) {
+            $this->merge(['table_name' => Str::snake(str_replace('-', '_', (string) $this->input('slug')))]);
+        }
     }
 
     /**
@@ -42,18 +48,17 @@ class BreadRequest extends FormRequest
             'name' => ['required', 'string', 'max:255'],
             'name_plural' => ['required', 'string', 'max:255'],
             'slug' => ['required', 'string', 'max:255', 'alpha_dash', Rule::unique('breads', 'slug')],
+            // Optional: leave blank for a no-code content type (backed by the
+            // generic BreadRecord). If given, the class must exist.
             'model' => [
-                'required', 'string',
-                fn (string $attribute, mixed $value, Closure $fail) => class_exists($value)
+                'nullable', 'string',
+                fn (string $attribute, mixed $value, Closure $fail) => $value === null || $value === '' || class_exists($value)
                     ? null
                     : $fail('The model class does not exist.'),
             ],
-            'table_name' => [
-                'required', 'string',
-                fn (string $attribute, mixed $value, Closure $fail) => Schema::hasTable($value)
-                    ? null
-                    : $fail('That database table does not exist.'),
-            ],
+            // The table need not exist — the builder creates it automatically.
+            // Constrain it to a safe SQL identifier since it names a real table.
+            'table_name' => ['required', 'string', 'max:255', 'regex:/^[a-z][a-z0-9_]*$/'],
             'icon' => ['nullable', 'string', 'max:255'],
             'description' => ['nullable', 'string', 'max:255'],
             'use_permissions' => ['boolean'],

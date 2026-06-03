@@ -99,6 +99,8 @@
             </div>
         </x-admin.postbox>
 
+        @include('admin.breads._column-types-help')
+
         {{-- Fields --}}
         <x-admin.postbox title="Fields" body-class="p-4">
             <x-slot:actions>
@@ -210,7 +212,7 @@
                                         'var' => 'sub',
                                         'depth' => 0,
                                         'maxDepth' => $maxNestDepth,
-                                        'fieldTypes' => $fieldTypes,
+                                        'fieldTypes' => $subfieldTypes,
                                     ])
                                 </div>
                             </template>

@@ -16,7 +16,7 @@
             <div class="grid grid-cols-3 gap-4 py-3">
                 <dt class="font-medium text-wp-muted">{{ $field->label }}</dt>
                 <dd class="col-span-2 text-wp-ink">
-                    @include('admin.bread._value', ['field' => $field, 'value' => $record->{$field->column_name}])
+                    @include('admin.bread._value', ['field' => $field, 'value' => $field->handler()->formValue($field, $record)])
                 </dd>
             </div>
         @endforeach
