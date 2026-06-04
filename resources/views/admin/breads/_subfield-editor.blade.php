@@ -20,6 +20,7 @@
                     <input type="text" x-model="{{ $var }}.label" placeholder="label" class="{{ $subInput }} flex-1">
                     <select x-model="{{ $var }}.type" class="{{ $subInput }}">
                         @foreach ($fieldTypes as $type)
+                            @continue ($type === \App\Enums\BreadFieldType::Relationship)
                             <option value="{{ $type->value }}">{{ $type->label() }}</option>
                         @endforeach
                     </select>

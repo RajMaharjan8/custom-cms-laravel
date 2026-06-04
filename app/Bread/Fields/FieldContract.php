@@ -5,12 +5,20 @@ namespace App\Bread\Fields;
 use App\Models\BreadField;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 
 /**
  * Defines how a BREAD field type validates and persists its input.
  */
 interface FieldContract
 {
+    /**
+     * Selectable options (id => label) for picker-style fields; empty by default.
+     *
+     * @return Collection<int|string, string>
+     */
+    public function options(BreadField $field): Collection;
+
     /**
      * Validation rules for this field, keyed by request input name.
      *
@@ -25,9 +33,9 @@ interface FieldContract
 
     /**
      * Whether this field stores its value in a table column. When false, the
-     * value is persisted via afterSave() instead (e.g. a media collection).
+     * value is persisted via afterSave() instead (e.g. a pivot relationship).
      */
-    public function writesColumn(): bool;
+    public function writesColumn(BreadField $field): bool;
 
     /**
      * Persist related data after the record has been saved (and has an id).

@@ -20,15 +20,19 @@ class BreadController extends Controller
     /**
      * Browse the records of a BREAD.
      */
-    public function index(Bread $bread): View
+    public function index(Request $request, Bread $bread): View
     {
         $this->authorizeAction($bread, 'browse');
 
         $record = $bread->newRecord();
+        $perPage = max(1, min($request->integer('perPage', 15), 100));
 
         return view('admin.bread.index', [
             'bread' => $bread,
-            'records' => $record->newQuery()->orderByDesc($record->getKeyName())->paginate(15),
+            'records' => $record->newQuery()
+                ->orderByDesc($record->getKeyName())
+                ->paginate($perPage)
+                ->withQueryString(),
         ]);
     }
 
@@ -149,8 +153,8 @@ class BreadController extends Controller
         foreach ($fields as $field) {
             $handler = $field->handler();
 
-            // Library-media (and other relational) fields persist in runAfterSave().
-            if ($handler->writesColumn()) {
+            // Pivot / has-many relationship fields persist in runAfterSave().
+            if ($handler->writesColumn($field)) {
                 $record->{$field->column_name} = $handler->persistValue($field, $request, $record);
             }
         }

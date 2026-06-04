@@ -6,7 +6,9 @@ use App\Actions\StoreMedia;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\MediaRequest;
 use App\Models\Media;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 use Illuminate\Routing\Controllers\HasMiddleware;
 use Illuminate\Routing\Controllers\Middleware;
 use Illuminate\Support\Facades\Storage;
@@ -24,7 +26,7 @@ class MediaController extends Controller implements HasMiddleware
         return [
             new Middleware('can:browse_medias', only: ['index']),
             new Middleware('can:view_medias', only: ['show']),
-            new Middleware('can:create_medias', only: ['create', 'store']),
+            new Middleware('can:create_medias', only: ['create', 'store', 'upload']),
             new Middleware('can:edit_medias', only: ['edit', 'update']),
             new Middleware('can:delete_medias', only: ['destroy']),
         ];
@@ -61,6 +63,27 @@ class MediaController extends Controller implements HasMiddleware
         return redirect()
             ->route('admin.media.index')
             ->with('status', 'File uploaded.');
+    }
+
+    /**
+     * Store an XHR-uploaded file and return its id as JSON.
+     *
+     * Used by the media picker so inline uploads run through the same
+     * {@see StoreMedia} path as the library form, without relying on
+     * Livewire's temporary-file-upload mechanism.
+     */
+    public function upload(Request $request): JsonResponse
+    {
+        $request->validate([
+            'file' => ['required', 'image', 'mimes:jpg,jpeg,png,webp,gif,svg', 'max:5120'],
+        ]);
+
+        $media = (new StoreMedia)($request->file('file'));
+
+        return response()->json([
+            'id' => $media->id,
+            'thumbnail_url' => $media->thumbnail_url,
+        ]);
     }
 
     /**

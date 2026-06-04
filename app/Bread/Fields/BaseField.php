@@ -5,12 +5,21 @@ namespace App\Bread\Fields;
 use App\Models\BreadField;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 
 /**
  * Sensible defaults shared by every field type handler.
  */
 abstract class BaseField implements FieldContract
 {
+    /**
+     * @return Collection<int|string, string>
+     */
+    public function options(BreadField $field): Collection
+    {
+        return new Collection;
+    }
+
     /**
      * @return array<string, mixed>
      */
@@ -24,7 +33,7 @@ abstract class BaseField implements FieldContract
         return $request->input($field->column_name);
     }
 
-    public function writesColumn(): bool
+    public function writesColumn(BreadField $field): bool
     {
         return true;
     }

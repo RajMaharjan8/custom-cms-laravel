@@ -5,6 +5,7 @@ use App\Models\User;
 use Database\Seeders\RolePermissionSeeder;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
+use Livewire\Livewire;
 
 test('a super admin can browse the media library', function () {
     $this->actingAs(superAdmin());
@@ -100,4 +101,62 @@ test('a user without the browse permission is forbidden', function () {
     $this->actingAs(User::factory()->create());
 
     $this->get(route('admin.media.index'))->assertForbidden();
+});
+
+test('the inline upload endpoint stores a file and returns its id as json', function () {
+    Storage::fake('public');
+    $this->actingAs(superAdmin());
+
+    $response = $this->postJson(route('admin.media.upload'), [
+        'file' => UploadedFile::fake()->image('inline.jpg', 600, 400),
+    ]);
+
+    $response->assertSuccessful()->assertJsonStructure(['id', 'thumbnail_url']);
+
+    $media = Media::find($response->json('id'));
+    expect($media)->not->toBeNull();
+    Storage::disk('public')->assertExists($media->path);
+});
+
+test('the inline upload endpoint rejects non-image files', function () {
+    Storage::fake('public');
+    $this->actingAs(superAdmin());
+
+    $this->postJson(route('admin.media.upload'), [
+        'file' => UploadedFile::fake()->create('notes.pdf', 100, 'application/pdf'),
+    ])->assertJsonValidationErrorFor('file');
+
+    expect(Media::count())->toBe(0);
+});
+
+test('the inline upload endpoint requires the create permission', function () {
+    $this->seed(RolePermissionSeeder::class);
+    $this->actingAs(User::factory()->create());
+
+    $this->postJson(route('admin.media.upload'), [
+        'file' => UploadedFile::fake()->image('inline.jpg'),
+    ])->assertForbidden();
+});
+
+test('the picker auto-selects uploaded media, replacing in single mode', function () {
+    $this->actingAs(superAdmin());
+    $a = Media::factory()->create(['mime_type' => 'image/jpeg']);
+    $b = Media::factory()->create(['mime_type' => 'image/jpeg']);
+
+    Livewire::test('admin.media-picker', ['name' => 'photo'])
+        ->call('selectUploaded', [$a->id])
+        ->assertSet('selected', [$a->id])
+        ->call('selectUploaded', [$b->id])
+        ->assertSet('selected', [$b->id]);
+});
+
+test('the picker auto-selects uploaded media, appending in multiple mode', function () {
+    $this->actingAs(superAdmin());
+    $existing = Media::factory()->create(['mime_type' => 'image/jpeg']);
+    $a = Media::factory()->create(['mime_type' => 'image/jpeg']);
+    $b = Media::factory()->create(['mime_type' => 'image/jpeg']);
+
+    Livewire::test('admin.media-picker', ['name' => 'gallery', 'multiple' => true, 'value' => [$existing->id]])
+        ->call('selectUploaded', [$a->id, $b->id])
+        ->assertSet('selected', [$existing->id, $a->id, $b->id]);
 });

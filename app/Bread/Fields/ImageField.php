@@ -3,6 +3,7 @@
 namespace App\Bread\Fields;
 
 use App\Models\BreadField;
+use App\Models\Media;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -30,5 +31,16 @@ class ImageField extends BaseField
 
         // Present but empty: the picker cleared the selection.
         return $request->input($field->column_name) ?: null;
+    }
+
+    /**
+     * The media picker and read views work with the raw id, while the column
+     * casts to a Media model for the front end — so unwrap it back to an id here.
+     */
+    public function formValue(BreadField $field, Model $record): mixed
+    {
+        $value = $record->{$field->column_name};
+
+        return $value instanceof Media ? $value->id : $value;
     }
 }

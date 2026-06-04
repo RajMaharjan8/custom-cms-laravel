@@ -2,7 +2,11 @@
 
 use App\Models\Bread;
 use App\Models\BreadRecord;
+use App\Models\Category;
+use App\Models\Media;
 use App\Models\Post;
+use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 beforeEach(function () {
@@ -101,17 +105,24 @@ test('the generic record applies casts derived from field types', function () {
         schemaField('active', 'boolean'),
     ]))->assertRedirect();
 
+    [$first, $second, $third] = Media::factory()->count(3)->create()->all();
+
     $record = $bread->newRecord();
-    $record->gallery = [3, 1, 2];
+    $record->gallery = [$third->id, $first->id, $second->id];
     $record->active = true;
     $record->save();
+
+    // Stored as a plain id array, in the order given.
+    expect($record->getRawOriginal('gallery'))->toBe(json_encode([$third->id, $first->id, $second->id]));
 
     // Re-read through a fresh query: casts must survive hydration.
     $fresh = $bread->newRecord()->newQuery()->findOrFail($record->id);
 
     expect($fresh)->toBeInstanceOf(BreadRecord::class)
-        ->and($fresh->gallery)->toBe([3, 1, 2])
-        ->and($fresh->active)->toBeTrue();
+        ->and($fresh->active)->toBeTrue()
+        ->and($fresh->gallery)->toBeInstanceOf(Collection::class)
+        ->and($fresh->gallery->pluck('id')->all())->toBe([$third->id, $first->id, $second->id])
+        ->and($fresh->gallery->first())->toBeInstanceOf(Media::class);
 });
 
 test('newRecord returns the bound model when one is set, generic otherwise', function () {
@@ -126,6 +137,55 @@ test('newRecord returns the bound model when one is set, generic otherwise', fun
     ]);
 
     expect($real->newRecord())->toBeInstanceOf(Post::class);
+});
+
+test('fields can be assigned to a group and render in a titled panel', function () {
+    $bread = noCodeBread();
+
+    $this->put(route('admin.breads.update', $bread), schemaPayload([
+        schemaField('title', 'text'),
+        schemaField('seo_title', 'text', ['label' => 'Seo title', 'group' => 'SEO']),
+        schemaField('meta_description', 'textarea', ['label' => 'Meta description', 'group' => 'SEO']),
+    ]))->assertRedirect();
+
+    $fields = $bread->fresh()->fields;
+
+    expect($fields->firstWhere('column_name', 'title')->group)->toBeNull()
+        ->and($fields->firstWhere('column_name', 'seo_title')->group)->toBe('SEO')
+        ->and($fields->firstWhere('column_name', 'meta_description')->group)->toBe('SEO');
+
+    // The add form renders the group as a panel title with its fields beneath it.
+    $this->get(route('admin.bread.create', $bread))
+        ->assertSuccessful()
+        ->assertSee('SEO')
+        ->assertSee('Seo title')
+        ->assertSee('Meta description');
+});
+
+test('a belongsTo relationship creates a FK column and stores the chosen id', function () {
+    $bread = noCodeBread();
+
+    $this->put(route('admin.breads.update', $bread), schemaPayload([
+        schemaField('title', 'text'),
+        schemaField('category', 'relationship', [
+            'relationship_type' => 'belongs_to',
+            'related_model' => Category::class,
+            'display_label' => 'name',
+        ]),
+    ]))->assertRedirect();
+
+    // belongsTo writes a real FK column on this table.
+    expect(Schema::hasColumn('projects', 'category'))->toBeTrue();
+
+    $category = Category::factory()->create(['name' => 'Travel']);
+
+    // The picker lists the related records on the add form.
+    $this->get(route('admin.bread.create', $bread))->assertSuccessful()->assertSee('Travel');
+
+    $this->post(route('admin.bread.store', $bread), ['title' => 'Nepal', 'category' => $category->id])
+        ->assertRedirect();
+
+    expect((int) DB::table('projects')->latest('id')->value('category'))->toBe($category->id);
 });
 
 test('the builder rejects an unsafe column name', function () {

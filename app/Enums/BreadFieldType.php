@@ -9,10 +9,13 @@ use App\Bread\Fields\ImageField;
 use App\Bread\Fields\ImagesField;
 use App\Bread\Fields\MultiSelectField;
 use App\Bread\Fields\NumberField;
+use App\Bread\Fields\RelationshipField;
 use App\Bread\Fields\RepeaterField;
 use App\Bread\Fields\SelectField;
 use App\Bread\Fields\TextareaField;
 use App\Bread\Fields\TextField;
+use App\Casts\MediaCollectionCast;
+use App\Casts\SingleMediaCast;
 use Illuminate\Database\Schema\Blueprint;
 
 /**
@@ -24,11 +27,13 @@ enum BreadFieldType: string
     case Textarea = 'textarea';
     case Number = 'number';
     case Boolean = 'boolean';
+    case Toggle = 'toggle';
     case Date = 'date';
     case Image = 'image';
     case Images = 'images';
     case Select = 'select';
     case MultiSelect = 'multiselect';
+    case Relationship = 'relationship';
     case Repeater = 'repeater';
 
     /**
@@ -41,11 +46,13 @@ enum BreadFieldType: string
             self::Textarea => 'Text area',
             self::Number => 'Number',
             self::Boolean => 'Checkbox',
+            self::Toggle => 'Toggle (on/off)',
             self::Date => 'Date',
             self::Image => 'Image',
             self::Images => 'Image gallery',
             self::Select => 'Dropdown',
             self::MultiSelect => 'Multi-select',
+            self::Relationship => 'Relationship',
             self::Repeater => 'Repeater',
         };
     }
@@ -59,12 +66,13 @@ enum BreadFieldType: string
             self::Text => new TextField,
             self::Textarea => new TextareaField,
             self::Number => new NumberField,
-            self::Boolean => new BooleanField,
+            self::Boolean, self::Toggle => new BooleanField,
             self::Date => new DateField,
             self::Image => new ImageField,
             self::Images => new ImagesField,
             self::Select => new SelectField,
             self::MultiSelect => new MultiSelectField,
+            self::Relationship => new RelationshipField,
             self::Repeater => new RepeaterField,
         };
     }
@@ -84,9 +92,11 @@ enum BreadFieldType: string
     public function castType(): ?string
     {
         return match ($this) {
-            self::Boolean => 'boolean',
+            self::Boolean, self::Toggle => 'boolean',
             self::Date => 'date',
-            self::Images, self::MultiSelect, self::Repeater => 'array',
+            self::Image => SingleMediaCast::class,
+            self::Images => MediaCollectionCast::class,
+            self::MultiSelect, self::Repeater => 'array',
             default => null,
         };
     }
@@ -101,9 +111,9 @@ enum BreadFieldType: string
         match ($this) {
             self::Textarea => $table->text($name)->nullable(),
             self::Number => $table->integer($name)->nullable(),
-            self::Boolean => $table->boolean($name)->default(false),
+            self::Boolean, self::Toggle => $table->boolean($name)->default(false),
             self::Date => $table->date($name)->nullable(),
-            self::Image => $table->unsignedBigInteger($name)->nullable(),
+            self::Image, self::Relationship => $table->unsignedBigInteger($name)->nullable(),
             self::Images, self::MultiSelect, self::Repeater => $table->json($name)->nullable(),
             default => $table->string($name)->nullable(), // Text, Select
         };

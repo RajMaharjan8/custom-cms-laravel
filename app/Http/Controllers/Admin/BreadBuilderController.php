@@ -91,6 +91,7 @@ class BreadBuilderController extends Controller implements HasMiddleware
             // the collection-backed library-media types.
             'subfieldTypes' => BreadFieldType::cases(),
             'maxNestDepth' => FieldOptions::MAX_NEST_DEPTH,
+            'models' => $this->detectModels(),
         ]);
     }
 
@@ -114,10 +115,12 @@ class BreadBuilderController extends Controller implements HasMiddleware
             // tightly: lowercase, must start with a letter, snake_case only.
             'fields.*.column_name' => ['required', 'string', 'max:255', 'regex:/^[a-z][a-z0-9_]*$/'],
             'fields.*.label' => ['required', 'string', 'max:255'],
+            'fields.*.group' => ['nullable', 'string', 'max:255'],
             'fields.*.type' => ['required', Rule::in(array_column(BreadFieldType::cases(), 'value'))],
         ], attributes: [
             'fields.*.column_name' => 'column name',
             'fields.*.label' => 'label',
+            'fields.*.group' => 'group',
             'fields.*.type' => 'type',
         ])->validate();
 
@@ -136,6 +139,7 @@ class BreadBuilderController extends Controller implements HasMiddleware
             $bread->fields()->create([
                 'column_name' => $field['column_name'],
                 'label' => $field['label'],
+                'group' => filled($field['group'] ?? null) ? trim($field['group']) : null,
                 'type' => $field['type'],
                 'required' => (bool) ($field['required'] ?? false),
                 'order' => $order,
@@ -190,6 +194,7 @@ class BreadBuilderController extends Controller implements HasMiddleware
                 'uid' => 'f'.$field->id,
                 'column_name' => $field->column_name,
                 'label' => $field->label,
+                'group' => (string) $field->group,
                 'type' => $field->type->value,
                 'required' => $field->required,
                 'in_browse' => $field->in_browse,
@@ -197,6 +202,14 @@ class BreadBuilderController extends Controller implements HasMiddleware
                 'in_edit' => $field->in_edit,
                 'in_add' => $field->in_add,
                 'choices' => FieldOptions::choicesToState($field->option('choices', [])),
+                'relationship_type' => (string) $field->option('relationship_type', 'belongs_to'),
+                'related_model' => (string) $field->option('related_model', ''),
+                'display_label' => (string) $field->option('display_label', 'name'),
+                'foreign_key' => (string) $field->option('foreign_key', ''),
+                'related_key' => (string) $field->option('related_key', 'id'),
+                'pivot_table' => (string) $field->option('pivot_table', ''),
+                'related_pivot_key' => (string) $field->option('related_pivot_key', ''),
+                'taggable' => (bool) $field->option('taggable', false),
                 'subfields' => FieldOptions::subfieldsToState($field->option('subfields', []), 0),
             ])->all(),
         ];

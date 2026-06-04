@@ -20,6 +20,22 @@ test('the BREAD browse page lists records', function () {
         ->assertSee('Hello World');
 });
 
+test('the browse listing honours the perPage query parameter', function () {
+    Post::factory()->count(3)->create();
+
+    $records = $this->get(route('admin.bread.index', [$this->bread, 'perPage' => 2]))
+        ->assertSuccessful()
+        ->viewData('records');
+
+    expect($records->perPage())->toBe(2)->and($records->count())->toBe(2);
+
+    // Out-of-range values are clamped to a sane maximum.
+    $clamped = $this->get(route('admin.bread.index', [$this->bread, 'perPage' => 9999]))
+        ->viewData('records');
+
+    expect($clamped->perPage())->toBe(100);
+});
+
 test('the BREAD add form renders its configured fields', function () {
     $this->get(route('admin.bread.create', $this->bread))
         ->assertSuccessful()

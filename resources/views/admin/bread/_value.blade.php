@@ -1,5 +1,6 @@
 {{-- Renders a record's field value for browse / read views. --}}
 @switch($field->type->value)
+    @case('toggle')
     @case('boolean')
         <span @class([
             'rounded-md px-2 py-0.5 text-xs font-medium',
@@ -52,6 +53,17 @@
     @case('multiselect')
         @php($labels = collect((array) $value)->map(fn ($item) => data_get($field->options, "choices.{$item}", $item)))
         {{ $labels->isNotEmpty() ? $labels->implode(', ') : '—' }}
+        @break
+
+    @case('relationship')
+        @php($handler = $field->handler())
+        @php($map = $handler->options($field))
+        @if ($handler->isMultiple($field))
+            @php($labels = collect((array) $value)->map(fn ($id) => $map->get($id, '#' . $id)))
+            {{ $labels->isNotEmpty() ? $labels->implode(', ') : '—' }}
+        @else
+            {{ filled($value) ? $map->get($value, '#' . $value) : '—' }}
+        @endif
         @break
 
     @case('repeater')

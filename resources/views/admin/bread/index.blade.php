@@ -59,5 +59,8 @@
     </table>
 </div>
 
-<div class="mt-4">{{ $records->links() }}</div>
+<div class="mt-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+    <x-admin.per-page :paginator="$records" />
+    <div>{{ $records->withQueryString()->links() }}</div>
+</div>
 @endsection

@@ -28,10 +28,24 @@
           form: @js($state),
           open: {},
           typeLabels: @js(collect($fieldTypes)->mapWithKeys(fn ($t) => [$t->value => $t->label()])),
+          columnInfo: {
+              text: 'VARCHAR (string)', textarea: 'TEXT', number: 'INTEGER',
+              boolean: 'BOOLEAN (default false)', toggle: 'BOOLEAN (default false)', date: 'DATE',
+              image: 'BIGINT — a media id', images: 'JSON — array of media ids',
+              select: 'VARCHAR (string)', multiselect: 'JSON — array',
+              relationship: 'belongsTo: a BIGINT FK column · others: no column (related table / pivot)',
+              repeater: 'JSON',
+          },
           blankField() {
-              return { uid: crypto.randomUUID(), column_name: '', label: '', type: 'text',
+              return { uid: crypto.randomUUID(), column_name: '', label: '', group: '', type: 'text',
                   required: false, in_browse: true, in_read: true, in_edit: true, in_add: true,
-                  choices: [], subfields: [] };
+                  choices: [],
+                  relationship_type: 'belongs_to', related_model: '', display_label: 'name',
+                  foreign_key: '', related_key: 'id', pivot_table: '', related_pivot_key: '', taggable: false,
+                  subfields: [] };
+          },
+          groupNames() {
+              return [...new Set(this.form.fields.map(f => (f.group || '').trim()).filter(Boolean))];
           },
           isOpen(field) { return this.open[field.uid] ?? false; },
           toggle(field) { this.open[field.uid] = ! this.isOpen(field); },
@@ -52,6 +66,35 @@
           removeChoice(field, j) { field.choices.splice(j, 1); },
           addSubfield(parent) { parent.subfields.push({ column_name: '', label: '', type: 'text', required: false, choices: [], subfields: [] }); },
           removeSubfield(parent, j) { parent.subfields.splice(j, 1); },
+
+          /* ---- Relationship modal (Voyager-style) ---- */
+          relOpen: false,
+          relIndex: null,
+          rel: {},
+          blankRelationship() {
+              return { uid: crypto.randomUUID(), type: 'relationship', column_name: '', label: '', group: '',
+                  required: false, in_browse: true, in_read: true, in_edit: true, in_add: true, choices: [], subfields: [],
+                  relationship_type: 'belongs_to', related_model: '', display_label: 'name',
+                  foreign_key: '', related_key: 'id', pivot_table: '', related_pivot_key: '', taggable: false };
+          },
+          modelName(fqn) { return (fqn || '').split('\\\\').pop() || 'related'; },
+          openRelationship(index = null) {
+              this.relIndex = index;
+              this.rel = index === null ? this.blankRelationship() : JSON.parse(JSON.stringify(this.form.fields[index]));
+              this.relOpen = true;
+          },
+          saveRelationship() {
+              const r = this.rel;
+              if (! r.related_model) { return; }
+              const base = this.modelName(r.related_model).replace(/([a-z])([A-Z])/g, '$1_$2').toLowerCase();
+              if (! r.column_name) {
+                  r.column_name = r.relationship_type === 'belongs_to' ? base + '_id'
+                      : (['has_many', 'belongs_to_many'].includes(r.relationship_type) ? base + 's' : base);
+              }
+              if (! r.label) { r.label = r.column_name.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase()); }
+              if (this.relIndex === null) { this.form.fields.push(r); } else { this.form.fields.splice(this.relIndex, 1, r); }
+              this.relOpen = false;
+          },
       }"
       class="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_300px]">
     @csrf
@@ -105,6 +148,7 @@
         <x-admin.postbox title="Fields" body-class="p-4">
             <x-slot:actions>
                 <span class="text-xs text-wp-muted" x-text="`${form.fields.length} field${form.fields.length === 1 ? '' : 's'}`"></span>
+                <x-admin.wp-button type="button" size="sm" variant="ghost" @click="openRelationship()">⚭ Create a Relationship</x-admin.wp-button>
                 <x-admin.wp-button type="button" size="sm" @click="addField()">+ Add Field</x-admin.wp-button>
             </x-slot:actions>
 
@@ -118,12 +162,15 @@
                              :class="isOpen(field) ? 'border-b border-wp-border-light bg-gray-50' : ''">
                             <span x-sort:handle class="cursor-grab text-wp-border select-none active:cursor-grabbing" title="Drag to reorder">⠿</span>
 
-                            <button type="button" @click="toggle(field)" class="flex min-w-0 flex-1 items-center gap-2 text-left">
-                                <span class="text-wp-muted transition" :class="isOpen(field) ? 'rotate-90' : ''">›</span>
+                            <button type="button" @click="field.type === 'relationship' ? openRelationship(index) : toggle(field)" class="flex min-w-0 flex-1 items-center gap-2 text-left">
+                                <span class="text-wp-muted transition" x-show="field.type !== 'relationship'" :class="isOpen(field) ? 'rotate-90' : ''">›</span>
+                                <span class="text-wp-muted" x-show="field.type === 'relationship'">⚭</span>
                                 <span class="truncate text-sm font-semibold text-wp-ink" x-text="field.label || field.column_name || 'New Field'"></span>
                                 <span class="truncate font-mono text-xs text-wp-muted" x-show="field.column_name" x-text="field.column_name"></span>
                             </button>
 
+                            <span class="inline-flex items-center gap-1 rounded-sm bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-700"
+                                  x-show="(field.group || '').trim()" x-text="'⊞ ' + (field.group || '').trim()"></span>
                             <span class="rounded-sm bg-blue-50 px-2 py-0.5 text-xs font-medium text-wp-blue" x-text="typeLabels[field.type] || field.type"></span>
 
                             <div class="flex items-center gap-1 text-wp-muted">
@@ -151,10 +198,26 @@
                                     <label class="text-xs font-semibold text-wp-ink">Type</label>
                                     <select x-model="field.type" class="{{ $inputClass }}">
                                         @foreach ($fieldTypes as $type)
+                                            @continue ($type === \App\Enums\BreadFieldType::Relationship)
                                             <option value="{{ $type->value }}">{{ $type->label() }}</option>
                                         @endforeach
                                     </select>
+                                    <p class="text-xs text-wp-muted">
+                                        <span class="font-semibold">Column:</span>
+                                        <span class="font-mono" x-text="columnInfo[field.type] || '—'"></span>
+                                    </p>
                                 </div>
+                            </div>
+
+                            <div class="mt-4 flex flex-col gap-1 sm:max-w-xs">
+                                <label class="text-xs font-semibold text-wp-ink">Group <span class="font-normal text-wp-muted">(optional)</span></label>
+                                <input type="text" x-model="field.group" list="bread-field-groups" placeholder="e.g. SEO" class="{{ $inputClass }}">
+                                <p class="text-xs text-wp-muted">Fields sharing a group appear together in one panel on the add/edit form.</p>
+                                <datalist id="bread-field-groups">
+                                    <template x-for="name in groupNames()" :key="name">
+                                        <option :value="name"></option>
+                                    </template>
+                                </datalist>
                             </div>
 
                             <div class="mt-4 rounded bg-gray-50 px-3 py-2.5">
@@ -260,6 +323,94 @@
                 <li>Drag the <span class="font-mono">⠿</span> handle or use the arrows to reorder fields.</li>
             </ul>
         </x-admin.postbox>
+    </div>
+
+    {{-- Relationship modal (Voyager-style) --}}
+    <div x-show="relOpen" x-cloak class="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-gray-900/50 p-4 py-10"
+         @keydown.escape.window="relOpen = false">
+        <div @click.outside="relOpen = false" x-transition
+             class="w-full max-w-2xl overflow-hidden rounded-lg bg-white shadow-xl">
+            <div class="flex items-center justify-between bg-wp-blue px-5 py-3 text-white">
+                <h3 class="flex items-center gap-2 text-sm font-semibold">⚭ Relationship</h3>
+                <button type="button" @click="relOpen = false" class="text-white/80 hover:text-white">&times;</button>
+            </div>
+
+            <div class="space-y-4 px-5 py-5">
+                <div class="grid items-end gap-3 sm:grid-cols-[auto_1fr_1fr]">
+                    <span class="rounded bg-gray-100 px-3 py-2 text-sm font-semibold text-wp-ink">{{ $bread->name }}</span>
+                    <div class="flex flex-col gap-1">
+                        <label class="text-xs font-semibold text-wp-ink">Type</label>
+                        <select x-model="rel.relationship_type" class="{{ $inputClass }}">
+                            <option value="belongs_to">Belongs To</option>
+                            <option value="has_one">Has One</option>
+                            <option value="has_many">Has Many</option>
+                            <option value="belongs_to_many">Belongs To Many</option>
+                        </select>
+                    </div>
+                    <div class="flex flex-col gap-1">
+                        <label class="text-xs font-semibold text-wp-ink">Related model</label>
+                        <select x-model="rel.related_model" class="{{ $inputClass }}">
+                            <option value="">— Select a model —</option>
+                            @foreach ($models as $model)
+                                <option value="{{ $model }}">{{ class_basename($model) }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+                </div>
+
+                {{-- belongsTo: the FK column lives on THIS table --}}
+                <template x-if="rel.relationship_type === 'belongs_to'">
+                    <div class="flex flex-col gap-1">
+                        <label class="text-xs font-semibold text-wp-ink">Which column on <span x-text="'{{ $bread->name }}'"></span> stores the related id?</label>
+                        <input type="text" x-model="rel.column_name" :placeholder="(modelName(rel.related_model)||'related').toLowerCase() + '_id'" class="{{ $inputClass }} font-mono">
+                        <p class="text-xs text-wp-muted">A foreign-key column on this table. The builder creates it if it doesn't exist.</p>
+                    </div>
+                </template>
+
+                {{-- hasOne / hasMany: FK lives on the related table --}}
+                <template x-if="['has_one', 'has_many'].includes(rel.relationship_type)">
+                    <div class="flex flex-col gap-1">
+                        <label class="text-xs font-semibold text-wp-ink">Which column on <span x-text="modelName(rel.related_model)"></span> references <span x-text="'{{ $bread->name }}'"></span>?</label>
+                        <input type="text" x-model="rel.foreign_key" placeholder="e.g. {{ Str::snake($bread->name) }}_id" class="{{ $inputClass }} font-mono">
+                        <p class="text-xs text-wp-muted">Leave blank to use the convention <span class="font-mono">{{ Str::snake($bread->name) }}_id</span>.</p>
+                    </div>
+                </template>
+
+                {{-- belongsToMany: just the pivot table — keys are derived by convention --}}
+                <template x-if="rel.relationship_type === 'belongs_to_many'">
+                    <div class="flex flex-col gap-1">
+                        <label class="text-xs font-semibold text-wp-ink">Pivot table</label>
+                        <input type="text" x-model="rel.pivot_table" :placeholder="'e.g. {{ Str::singular(Str::snake($bread->name)) }}_' + (modelName(rel.related_model)||'related').toLowerCase()" class="{{ $inputClass }} font-mono">
+                        <p class="text-xs text-wp-muted">The existing join table linking the two models. Pivot keys are derived by convention (<span class="font-mono">{{ Str::snake($bread->name) }}_id</span>, <span class="font-mono">model_id</span>).</p>
+                    </div>
+                </template>
+
+                <div class="rounded border border-wp-border-light bg-gray-50 p-3">
+                    <p class="mb-2 text-xs font-semibold tracking-wide text-wp-muted uppercase">Selection details</p>
+                    <div class="grid gap-4 sm:grid-cols-2">
+                        <div class="flex flex-col gap-1">
+                            <label class="text-xs font-semibold text-wp-ink">Display the <span x-text="modelName(rel.related_model)"></span> (label column)</label>
+                            <input type="text" x-model="rel.display_label" placeholder="name" class="{{ $inputClass }} font-mono">
+                        </div>
+                        <div class="flex flex-col gap-1">
+                            <label class="text-xs font-semibold text-wp-ink">Store the <span x-text="modelName(rel.related_model)"></span> (key column)</label>
+                            <input type="text" x-model="rel.related_key" placeholder="id" class="{{ $inputClass }} font-mono">
+                        </div>
+                        <template x-if="rel.relationship_type === 'belongs_to_many'">
+                            <label class="flex items-center gap-1.5 text-sm text-wp-ink">
+                                <input type="checkbox" x-model="rel.taggable" class="rounded border-wp-border text-wp-blue focus:ring-wp-blue"> Allow tagging
+                            </label>
+                        </template>
+                    </div>
+                </div>
+            </div>
+
+            <div class="flex items-center justify-end gap-3 border-t border-wp-border-light bg-gray-50 px-5 py-3">
+                <button type="button" @click="relOpen = false" class="text-sm font-medium text-wp-muted hover:text-wp-ink">Cancel</button>
+                <x-admin.wp-button type="button" @click="saveRelationship()"
+                                   x-text="relIndex === null ? '＋ Add relationship' : 'Save relationship'">＋ Add relationship</x-admin.wp-button>
+            </div>
+        </div>
     </div>
 </form>
 @endsection

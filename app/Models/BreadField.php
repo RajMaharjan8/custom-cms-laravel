@@ -17,6 +17,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
     'bread_id',
     'column_name',
     'label',
+    'group',
     'type',
     'required',
     'options',

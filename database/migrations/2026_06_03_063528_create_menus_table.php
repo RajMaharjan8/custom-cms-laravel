@@ -7,22 +7,20 @@ use Illuminate\Support\Facades\Schema;
 return new class extends Migration
 {
     /**
-     * Run the migrations.
+     * A named, location-keyed navigation menu (e.g. "Header", "Footer").
      */
     public function up(): void
     {
-        Schema::create('test', function (Blueprint $table) {
+        Schema::create('menus', function (Blueprint $table) {
             $table->id();
-
+            $table->string('name');
+            $table->string('slug')->unique();
             $table->timestamps();
         });
     }
 
-    /**
-     * Reverse the migrations.
-     */
     public function down(): void
     {
-        Schema::dropIfExists('test');
+        Schema::dropIfExists('menus');
     }
 };

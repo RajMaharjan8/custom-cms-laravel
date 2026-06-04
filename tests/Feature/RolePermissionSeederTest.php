@@ -9,9 +9,9 @@ use Spatie\Permission\Models\Role;
 test('it creates browse, view, create, edit and delete permissions for every resource', function () {
     $this->seed(RolePermissionSeeder::class);
 
-    expect(Permission::count())->toBe(40);
+    expect(Permission::count())->toBe(45);
 
-    foreach (['users', 'roles', 'permissions', 'medias', 'breads', 'settings', 'blogs', 'categories'] as $resource) {
+    foreach (['users', 'roles', 'permissions', 'medias', 'breads', 'settings', 'blogs', 'categories', 'menus'] as $resource) {
         foreach (['browse', 'view', 'create', 'edit', 'delete'] as $action) {
             expect(Permission::where('name', "{$action}_{$resource}")->exists())->toBeTrue();
         }
@@ -23,14 +23,14 @@ test('it creates a super_admin role with every permission', function () {
 
     $role = Role::findByName('super_admin');
 
-    expect($role->permissions)->toHaveCount(40);
+    expect($role->permissions)->toHaveCount(45);
 });
 
 test('the role permission seeder is idempotent', function () {
     $this->seed(RolePermissionSeeder::class);
     $this->seed(RolePermissionSeeder::class);
 
-    expect(Permission::count())->toBe(40)
+    expect(Permission::count())->toBe(45)
         ->and(Role::count())->toBe(1);
 });
 

@@ -15,7 +15,7 @@ class RolePermissionSeeder extends Seeder
      *
      * @var list<string>
      */
-    private const RESOURCES = ['users', 'roles', 'permissions', 'medias', 'breads', 'settings', 'blogs', 'categories'];
+    private const RESOURCES = ['users', 'roles', 'permissions', 'medias', 'breads', 'settings', 'blogs', 'categories', 'menus'];
 
     /**
      * Actions available for every managed resource.

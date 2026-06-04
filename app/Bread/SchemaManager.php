@@ -57,7 +57,7 @@ class SchemaManager
             foreach ($fields as $field) {
                 $name = $field->column_name;
 
-                if (in_array($name, self::RESERVED, true) || ! $field->handler()->writesColumn()) {
+                if (in_array($name, self::RESERVED, true) || ! $field->handler()->writesColumn($field)) {
                     continue;
                 }
 

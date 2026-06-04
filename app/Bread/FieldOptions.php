@@ -22,6 +22,16 @@ class FieldOptions
     {
         return match ($field['type'] ?? null) {
             'select', 'multiselect' => ['choices' => self::choices($field['choices'] ?? [])],
+            'relationship' => [
+                'relationship_type' => $field['relationship_type'] ?? 'belongs_to',
+                'related_model' => $field['related_model'] ?? null,
+                'display_label' => ($field['display_label'] ?? '') ?: 'name',
+                'foreign_key' => $field['foreign_key'] ?? null,
+                'related_key' => ($field['related_key'] ?? '') ?: 'id',
+                'pivot_table' => $field['pivot_table'] ?? null,
+                'related_pivot_key' => $field['related_pivot_key'] ?? null,
+                'taggable' => (bool) ($field['taggable'] ?? false),
+            ],
             'repeater' => ['subfields' => self::subfields($field['subfields'] ?? [], 0)],
             default => null,
         };

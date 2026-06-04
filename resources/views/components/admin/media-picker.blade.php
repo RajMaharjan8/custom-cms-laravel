@@ -1,11 +1,9 @@
 <?php
 
-use App\Actions\StoreMedia;
 use App\Models\Media;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Reactive;
 use Livewire\Component;
-use Livewire\WithFileUploads;
 use Livewire\WithPagination;
 
 /**
@@ -15,7 +13,6 @@ use Livewire\WithPagination;
  */
 new class extends Component
 {
-    use WithFileUploads;
     use WithPagination;
 
     /**
@@ -34,9 +31,6 @@ new class extends Component
     public bool $showModal = false;
 
     public string $search = '';
-
-    /** @var array<int, \Livewire\Features\SupportFileUploads\TemporaryUploadedFile> */
-    public array $uploads = [];
 
     /**
      * @param  int|array<int, int>|null  $value
@@ -89,20 +83,18 @@ new class extends Component
     }
 
     /**
-     * Store any freshly uploaded files and auto-select them.
+     * Auto-select media that was just uploaded via the inline upload endpoint
+     * (see MediaController::upload), so an upload immediately becomes the
+     * field's value — respecting the single vs. multiple selection mode.
+     *
+     * @param  array<int, int|string>  $ids
      */
-    public function updatedUploads(): void
+    public function selectUploaded(array $ids): void
     {
-        $this->validate([
-            'uploads.*' => ['image', 'mimes:jpg,jpeg,png,webp,gif,svg', 'max:5120'],
-        ]);
-
-        foreach ($this->uploads as $file) {
-            $media = (new StoreMedia)($file);
-            $this->select($media->id);
+        foreach ($ids as $id) {
+            $this->select((int) $id);
         }
 
-        $this->uploads = [];
         $this->resetPage();
     }
 
@@ -179,12 +171,44 @@ new class extends Component
             <div class="flex flex-wrap items-center gap-3 border-b border-wp-border-light bg-gray-50 px-5 py-3">
                 <input type="search" wire:model.live.debounce.300ms="search" placeholder="Search media…"
                        class="w-full rounded border border-wp-border px-3 py-1.5 text-sm shadow-sm focus:border-wp-blue focus:ring-1 focus:ring-wp-blue focus:outline-none sm:max-w-xs">
-                <label class="inline-flex cursor-pointer items-center gap-1.5 rounded border border-wp-blue bg-white px-3 py-1.5 text-sm font-semibold text-wp-blue transition hover:bg-blue-50">
-                    <span>Upload files</span>
-                    <input type="file" wire:model="uploads" multiple accept="image/*" class="hidden">
-                </label>
-                <span wire:loading wire:target="uploads" class="text-sm text-wp-muted">Uploading…</span>
-                @error('uploads.*') <span class="text-sm text-red-600">{{ $message }}</span> @enderror
+                <div x-data="{
+                         uploading: false,
+                         error: '',
+                         async upload(event) {
+                             const files = [...event.target.files];
+                             if (! files.length) return;
+                             this.uploading = true;
+                             this.error = '';
+                             const ids = [];
+                             for (const file of files) {
+                                 const body = new FormData();
+                                 body.append('file', file);
+                                 const response = await fetch(@js(route('admin.media.upload')), {
+                                     method: 'POST',
+                                     headers: { 'X-CSRF-TOKEN': @js(csrf_token()), 'Accept': 'application/json' },
+                                     body,
+                                 });
+                                 if (response.ok) {
+                                     const data = await response.json();
+                                     if (data.id) ids.push(data.id);
+                                 } else {
+                                     const data = await response.json().catch(() => ({}));
+                                     this.error = data.message || 'Upload failed.';
+                                 }
+                             }
+                             event.target.value = '';
+                             this.uploading = false;
+                             if (ids.length) $wire.selectUploaded(ids);
+                         },
+                     }"
+                     class="flex items-center gap-3">
+                    <label class="inline-flex cursor-pointer items-center gap-1.5 rounded border border-wp-blue bg-white px-3 py-1.5 text-sm font-semibold text-wp-blue transition hover:bg-blue-50">
+                        <span x-show="! uploading">Upload files</span>
+                        <span x-show="uploading" x-cloak>Uploading…</span>
+                        <input type="file" multiple accept="image/*" class="hidden" @change="upload($event)">
+                    </label>
+                    <span x-show="error" x-text="error" x-cloak class="text-sm text-red-600"></span>
+                </div>
             </div>
 
             {{-- Grid --}}

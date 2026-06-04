@@ -3,6 +3,7 @@
 namespace App\Bread\Fields;
 
 use App\Models\BreadField;
+use App\Models\Media;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -29,5 +30,19 @@ class ImagesField extends BaseField
         $value = $request->input($field->column_name, []);
 
         return is_array($value) ? array_values($value) : [];
+    }
+
+    /**
+     * The media picker and read views work with raw ids, while the column casts
+     * to a Media collection for the front end — so unwrap back to ids here.
+     *
+     * @return list<int>
+     */
+    public function formValue(BreadField $field, Model $record): array
+    {
+        return collect($record->{$field->column_name})
+            ->map(fn ($item): int => $item instanceof Media ? $item->id : (int) $item)
+            ->values()
+            ->all();
     }
 }

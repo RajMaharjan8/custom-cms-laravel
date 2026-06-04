@@ -24,6 +24,7 @@
                     ['label' => 'Roles', 'route' => 'admin.roles.index', 'pattern' => 'admin.roles.*', 'permission' => 'browse_roles'],
                     ['label' => 'Permissions', 'route' => 'admin.permissions.index', 'pattern' => 'admin.permissions.*', 'permission' => 'browse_permissions'],
                     ['label' => 'Media', 'route' => 'admin.media.index', 'pattern' => 'admin.media.*', 'permission' => 'browse_medias'],
+                    ['label' => 'Menus', 'route' => 'admin.menus.index', 'pattern' => 'admin.menus.*', 'permission' => 'browse_menus'],
                     ['label' => 'BREAD builder', 'route' => 'admin.breads.index', 'pattern' => 'admin.breads.*', 'permission' => 'browse_breads'],
                     ['label' => 'Settings', 'route' => 'admin.settings.index', 'pattern' => 'admin.settings.*', 'permission' => 'browse_settings'],
                 ];
